@@ -1,0 +1,53 @@
+name: Deploy to Hugging Face Space
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+jobs:
+  sync-to-hub:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Push to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          pip install -q huggingface_hub
+          python - << 'EOF'
+          import os
+          from huggingface_hub import HfApi
+
+          with open("README.md", "r", encoding="utf-8") as f:
+              readme = f.read()
+
+          if not readme.startswith("---\n"):
+              header = (
+                  "---\n"
+                  "title: Telegram Stremio\n"
+                  "emoji: 🎬\n"
+                  "colorFrom: blue\n"
+                  "colorTo: purple\n"
+                  "sdk: docker\n"
+                  "app_port: 8000\n"
+                  "pinned: false\n"
+                  "---\n\n"
+              )
+              with open("README.md", "w", encoding="utf-8") as f:
+                  f.write(header + readme)
+
+          api = HfApi(token=os.environ["HF_TOKEN"])
+          api.upload_folder(
+              folder_path=".",
+              repo_id=os.environ["HF_SPACE_ID"],
+              repo_type="space",
+              ignore_patterns=[".git/**", ".github/**"],
+              delete_patterns="*",
+              commit_message="Sync from GitHub",
+          )
+          EOF
